@@ -1,0 +1,88 @@
+services:
+  social-api:
+    build: .
+    ports:
+      - "8080:8080"
+    environment:
+      DATABASE_URL: postgres://social:social_password@postgres:5432/social_api
+      READ_DATABASE_URL: postgres://social:social_password@postgres:5432/social_api
+      REDIS_URL: redis://redis:6379
+      HTTP_PORT: 8080
+      CONTENT_API_POST_URL: http://mock-post-api:8081
+      CONTENT_API_BONUS_HUNTER_URL: http://mock-bonus-hunter-api:8082
+      CONTENT_API_TOP_PICKS_URL: http://mock-top-picks-api:8083
+      PROFILE_API_URL: http://mock-profile-api:8084
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      mock-post-api:
+        condition: service_started
+      mock-profile-api:
+        condition: service_started
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: social
+      POSTGRES_PASSWORD: social_password
+      POSTGRES_DB: social_api
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U social -d social_api"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  mock-post-api:
+    build:
+      context: .
+      dockerfile: mocks/Dockerfile
+    command: ["/app/content-api"]
+    environment:
+      PORT: 8081
+    ports:
+      - "8081:8081"
+
+  mock-bonus-hunter-api:
+    build:
+      context: .
+      dockerfile: mocks/Dockerfile
+    command: ["/app/content-api"]
+    environment:
+      PORT: 8082
+    ports:
+      - "8082:8082"
+
+  mock-top-picks-api:
+    build:
+      context: .
+      dockerfile: mocks/Dockerfile
+    command: ["/app/content-api"]
+    environment:
+      PORT: 8083
+    ports:
+      - "8083:8083"
+
+  mock-profile-api:
+    build:
+      context: .
+      dockerfile: mocks/Dockerfile
+    command: ["/app/profile-api"]
+    environment:
+      PORT: 8084
+    ports:
+      - "8084:8084"
+
+volumes:
+  postgres_data:
